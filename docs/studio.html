@@ -1,0 +1,200 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><title>AVES Drive · Cinema</title>
+<style>
+*{box-sizing:border-box}body{background:#0b0d12;color:#faf8f6;margin:0;font:18px/1.45 Arial,Tahoma,sans-serif;color-scheme:dark}button,input,a{font:inherit;color:inherit;background:#20242e;border:0;border-radius:18px;min-height:56px;padding:10px 18px;font-weight:600;cursor:pointer;text-decoration:none}button:hover,button:focus-visible,.selected{background:#383c48}button:active{transform:scale(.97)}.primary{background:#ff945c;color:#180d07}.primary:hover{background:#ffb58a}header,.flex,.line,form,.bar{display:flex;align-items:center;gap:10px}.wrap,.line{flex-wrap:wrap}header{padding:16px 4%;justify-content:space-between;flex-wrap:wrap}header img{width:122px}main{padding:0 4% 40px}.hero{background:linear-gradient(90deg,#10131af7,transparent 95%),linear-gradient(0deg,#10131ab3,transparent),var(--pic) center/cover;min-height:clamp(275px,42vh,500px);padding:4%;display:flex;flex-direction:column;align-items:flex-start;justify-content:end;border-radius:26px;overflow:hidden}h1{font-size:clamp(28px,4vw,60px);line-height:1.15;margin:8px 0 22px;max-width:840px;overflow-wrap:anywhere}h2{font-size:25px;margin:24px 0 14px}.grid{display:grid;gap:20px 14px;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr))}.tile{position:relative;min-width:0}.card{display:block;width:100%;background:transparent;padding:0;text-align:left}.card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;background:#20242e}.card b,small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.save{position:absolute;top:8px;right:8px;border-radius:50%;min-height:48px;width:48px;padding:0;background:#090a0ddd;font-size:25px}small,p,footer{color:#b6bbc8;font-weight:400}footer{font-size:15px;padding:15px 4%}form input{flex:1;min-width:0;cursor:text}#msg{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#303440;border-radius:18px;padding:13px;z-index:3}#msg:empty{display:none}.ytbox{max-width:750px;margin:2vh auto}.pairGrid{display:grid;grid-template-columns:minmax(200px,44%) 1fr;align-items:center;gap:20px}.pairGrid svg{width:100%;border:8px solid white;border-radius:12px}.pairGrid h2,#pin{font-size:35px;letter-spacing:.14em;color:#ff945c}.ytrow{display:block;margin:10px 0;width:100%}.cinema header,.cinema footer{display:none}.cinema main{padding:0;background:black;height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}.bar{justify-content:center;padding:8px 1%;background:#101218;gap:1vw}.bar button{min-width:0;flex:1;max-width:170px;padding:4px;font-size:clamp(15px,2vw,24px);border-radius:999px;min-height:clamp(56px,9vh,84px)}iframe{width:100%;height:100%;border:0}#stage{min-height:0;display:grid;place-items:center}#stage:fullscreen{background:black}nav{display:flex;gap:6px;overflow:auto}nav button{white-space:nowrap;background:transparent}#phone{max-width:480px;margin:6vh auto;padding:20px}
+@media(max-width:900px){nav{order:3;width:100%}nav button{flex:1;padding:8px;font-size:16px}header img{width:100px}.tools button{padding:8px;font-size:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{font-size:16px}}@media(max-width:540px){.pairGrid{display:block}.pairGrid svg{max-width:240px}.hero{padding:18px}.grid{gap:14px 9px}.save{width:40px;min-height:40px}.tools{gap:4px}header img{width:80px}.bar button{font-size:14px}form button{padding:8px}}
+</style>
+<header><img src="brand.svg" alt="AVES Drive"><nav id="nav"></nav><div class="flex tools"><button onclick="go(4)">ค้นหา</button><button class="primary" id="accountBtn" onclick="go(5)">บัญชี / QR</button></div></header>
+<main id="app"></main><footer>จอกลางรถ · ดูวิดีโอเมื่อจอดเข้าเกียร์ P เท่านั้น</footer><div id="msg" role="status"></div>
+<script src="config.js?v=8"></script><script src="qr.js?v=7"></script><script src="youtube.js?v=7"></script><script>
+const pairing=(()=>{
+ const cfg=DRIVE_CONFIG
+ const ready=/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(cfg.clientId)&&/^https:\/\/[a-z0-9.-]+$/i.test(cfg.relay)
+ const bytes=n=>crypto.getRandomValues(new Uint8Array(n))
+ const encode=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+ const keyFor=raw=>crypto.subtle.importKey('raw',decode(raw),'AES-GCM',false,['encrypt','decrypt'])
+ const code=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',decode(raw))).slice(0,3),v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()
+ async function call(action,data){
+   const res=await fetch(cfg.relay+'/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
+   if(!res.ok)throw Error(String(res.status))
+   return res.json()
+ }
+ let run=0,timeout,interval,session
+ function cancel(){
+   run++;clearTimeout(timeout);clearInterval(interval)
+   if(session)call('cancel',session).catch(()=>{})
+   session=null
+ }
+ function panel(note){
+   return '<section class="ytbox pairing">'+heading('YouTube ของฉัน')+note+
+    (ready?'':'<p>ยังไม่ได้เชื่อม Google OAuth จึงยังล็อกอินและค้นหาทั่ว YouTube ไม่ได้</p>')+
+    '<button class="primary" onclick="pairing.start(true)">รับคลิปจากมือถือด้วย QR</button><div id="pairZone" role="status" style="margin-top:18px"></div>'+
+    (ready?'<button onclick="pairing.start(false)">เชื่อมบัญชี Google</button>':'')+
+    '<button onclick="go(4)">ค้นหาในคลัง</button></section>'
+ }
+ function mount(){if(ready&&$('pairZone'))start()}
+ async function start(clip=false){
+   if(!clip&&!ready)return
+   cancel()
+   const seq=run,zone=$('pairZone')
+   if(!zone)return
+   zone.textContent='กำลังสร้าง QR…'
+   const fail=text=>{if(seq!==run)return;cancel();zone.innerHTML='<p>'+text+'</p><button onclick="pairing.start(' +clip+ ')">สร้าง QR ใหม่</button>'}
+   try{
+    const key=encode(bytes(32)),secret=encode(bytes(32)),id=encode(bytes(24))
+    const aes=await keyFor(key),pin=await code(key)
+    await call('start',{secret,id})
+    if(seq!==run){call('cancel',{secret,id}).catch(()=>{});return}
+    session={secret,id}
+    let end=Date.now()+300000
+    const qr=new DriveQR(0,0)
+    qr.addData(new URL(clip?'studio.html':'connect.html',location.href).href+(clip?'#clip.':'#')+id+'.'+key);qr.make()
+    const n=qr.getModuleCount()
+    let path=''
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))path+='M'+x+' '+y+'h1v1h-1z'
+    zone.innerHTML='<div class="pairGrid"><svg aria-label="QR จับคู่" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path d="'+path+'" fill="black"/></svg><div>'+(clip?'สแกนด้วยกล้องมือถือ ตรวจรหัส แล้ววางลิงก์ YouTube เพื่อเพิ่มหนึ่งคลิปเข้าคิว':'สแกนด้วยกล้องมือถือ แล้วตรวจว่ารหัสตรงกันก่อนให้สิทธิ์อ่าน YouTube')+'<h2>'+pin+'</h2><p id="remaining"></p><button onclick="go(0)">ยกเลิก</button></div></div>'
+    const count=()=>{let left=Math.ceil((end-Date.now())/1000);if(left<=0)return fail('รหัสหมดอายุแล้ว');if($('remaining'))$('remaining').textContent='เหลือ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')}
+    interval=setInterval(count,1000);count()
+    async function poll(){
+      if(seq!==run)return
+      try{
+       const result=await call('poll',session)
+       if(seq!==run)return
+       if(result.payload){
+         let packet=decode(result.payload)
+         let clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12),...(clip?{additionalData:new TextEncoder().encode('aves-clip')}:{})},aes,packet.slice(12))
+         const {token,expires,video}=JSON.parse(new TextDecoder().decode(clear))
+         if(clip){
+           if(seq!==run)return
+           if(typeof video!=='string'||!valid(video))throw Error('invalid')
+           session=null;cancel()
+           q=[video,...q.filter(x=>x!==video)];save();go(2);metadata(video);say('รับคลิปแล้ว · แตะภาพเพื่อเล่นเมื่อจอดรถ')
+           return
+         }
+         if(seq!==run)return
+         if(typeof token!=='string'||!token||!(expires>Date.now()))throw Error('invalid')
+         session=null;cancel();account.accept(token,Math.min(3600,(expires-Date.now())/1000));return
+       }
+      }catch(e){if(e.message!=='Failed to fetch')return fail('การจับคู่สิ้นสุดแล้ว')}
+      if(seq===run)timeout=setTimeout(poll,3500)
+    }
+    timeout=setTimeout(poll,2500)
+   }catch{fail('ยังติดต่อบริการจับคู่ไม่ได้')}
+ }
+ async function mobile(){
+   const el=document.getElementById('state'),btn=document.getElementById('confirm')
+   const clip=location.hash.startsWith('#clip.')
+   const [id,key]=location.hash.slice(clip?6:1).split('.')
+   history.replaceState(null,'',location.pathname)
+   if((!clip&&!ready)||!/^[-_a-zA-Z0-9]{32}$/.test(id||'')||!/^[-_a-zA-Z0-9]{43}$/.test(key||'')){el.textContent='กลับไปสแกน QR ใหม่จาก AVES DRIVE';return}
+   const pin=await code(key)
+   try{await call('check',{id})}catch{el.textContent='รหัสหมดอายุหรือใช้ไปแล้ว';return}
+   document.getElementById('pin').textContent=pin
+   if(clip){
+     document.title='AVES Drive · ส่งคลิป'
+     document.querySelector('h1').textContent='ส่งคลิปไปที่จอรถ'
+     el.textContent='ตรวจรหัสให้ตรงกับจอรถ แล้ววางลิงก์จากปุ่มแชร์ของ YouTube'
+     const input=document.createElement('input')
+     input.type='url';input.placeholder='วางลิงก์ YouTube';input.setAttribute('aria-label',input.placeholder)
+     input.style.cssText='display:block;box-sizing:border-box;width:100%;font-size:18px;padding:16px;border-radius:15px;border:1px solid #626262;background:#222;color:white;margin:16px 0'
+     btn.before(input);btn.textContent='รหัสตรงกัน · ส่งเข้าคิว';btn.hidden=false
+     btn.onclick=async()=>{
+       let video
+       try{
+         const u=new URL(input.value.trim()),host=u.hostname.replace(/^(www|m|music)\./,''),parts=u.pathname.split('/')
+         if(!['https:','http:'].includes(u.protocol))throw Error()
+         video=host==='youtu.be'?parts[1]:host==='youtube.com'?(parts[1]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(parts[1])?parts[2]:''):''
+         if(!/^[-_a-zA-Z0-9]{11}$/.test(video||''))throw Error()
+       }catch{el.textContent='โปรดวางลิงก์วิดีโอ YouTube รายคลิป';return}
+       btn.disabled=true
+       try{
+         const iv=bytes(12),aes=await keyFor(key),encoder=new TextEncoder()
+         const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode('aves-clip')},aes,encoder.encode(JSON.stringify({video})))
+         await call('send',{id,payload:encode([...iv,...new Uint8Array(encrypted)])})
+         input.remove();btn.hidden=true;el.textContent='ส่งแล้ว ตรวจคิวบนจอรถ หากต้องการส่งอีกคลิปให้สแกน QR ใหม่'
+       }catch{btn.disabled=false;el.textContent='ส่งไม่สำเร็จ โปรดตรวจเครือข่ายหรือสแกน QR ใหม่'}
+     }
+     return
+   }
+   const scope='https://www.googleapis.com/auth/youtube.readonly'
+   const loader=document.createElement('script')
+   loader.src='https://accounts.google.com/gsi/client'
+   loader.onerror=()=>el.textContent='โหลด Google ไม่สำเร็จ กรุณาสแกนใหม่'
+   loader.onload=()=>{
+    let client=google.accounts.oauth2.initTokenClient({client_id:cfg.clientId,scope,include_granted_scopes:false,
+     error_callback:()=>{btn.disabled=false;el.textContent='หน้าต่างถูกปิด ลองอีกครั้ง'},
+     callback:async r=>{
+      if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)){el.textContent='ไม่ได้รับสิทธิ์อ่าน YouTube';btn.disabled=false;return}
+      try{
+       const iv=bytes(12),aes=await keyFor(key)
+       const data=new TextEncoder().encode(JSON.stringify({token:r.access_token,expires:Date.now()+r.expires_in*1000}))
+       const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,data)
+       await call('send',{id,payload:encode([...iv,...new Uint8Array(encrypted)])})
+       btn.hidden=true;el.textContent='ส่งสิทธิ์แล้ว ตรวจหน้าจอรถเพื่อยืนยันการเชื่อมต่อ'
+      }catch{el.textContent='ส่งสิทธิ์ไม่ได้ โปรดสร้าง QR ใหม่บนรถ'}
+     }})
+    el.textContent='ยืนยันเฉพาะเมื่อรหัสตรงกับจอรถของคุณ บัญชีนี้จะอนุญาตให้จอรถอ่านคลัง YouTube ได้จนกว่าสิทธิ์จะหมดอายุหรือออกจากระบบ'
+    btn.hidden=false;btn.onclick=()=>{btn.disabled=true;client.requestAccessToken({prompt:'select_account'})}
+   }
+   document.head.append(loader)
+ }
+ window.addEventListener('pagehide',cancel)
+ return {cancel,panel,mount,start,mobile}
+})()
+const $=id=>document.getElementById(id), app=$('app'), esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),valid=i=>/^[\w-]{11}$/.test(i||'')
+const groups=['ทั้งหมด','สถาปัตยกรรม','เที่ยวเมือง','ดนตรี','อวกาศ']
+const db=[
+['2sR5SufWrkc','Shanghai by Drone','เซี่ยงไฮ้จากมุมสูง · 4K HDR',2],
+['bhb0P5GGpys','The Case for Radically Human Buildings','Thomas Heatherwick · TED',1],
+['avjI3_GIZBw','Laufey · Tiny Desk Concert','NPR Music',3],
+['9CJLtzzUphU','Tokyo Snowy Night Walk','Shibuya → Shinjuku · 4K',2],
+['4AYE3w5TWHs','3 Warp-Speed Architecture Tales','Bjarke Ingels · TED',1],
+['q43uXdOKPD8','Emergency Shelters Made From Paper','Shigeru Ban · TED',1],
+['Cgw9oHDfJ4k','In Search of the Human Scale','Jan Gehl · TEDxKEA',1],
+['3WRm-wBdadg','Kyoto · Japan’s Ancient Capital','เดินชมเกียวโต · 4K',2],
+['3CRJWy5zXvg','Bangkok Walking Tour','กรุงเทพฯ · 4K',2],
+['ze4xcmBFvaE','Jon Batiste · Tiny Desk Concert','NPR Music',3],
+['QrR_gm6RqCo','Mac Miller · Tiny Desk Concert','NPR Music',3],
+['M3HKLzjvKPc','International Space Station','NASA · สถานีอวกาศนานาชาติ',4]]
+const ids=db.map(x=>x[0]), catalog=Object.fromEntries(db.map(x=>[x[0],x])), url=i=>'https://www.youtube.com/watch?v='+i
+function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+let page=0,active='',q=read('studioQ',[]).filter(valid),hist=read('studioH',[]).filter(valid),meta=read('studioM',{}),pos=read('studioP',{}),timer,player,term='',results=[],serial=0
+const info=i=>account.info(i)||catalog[i]||meta[i]||[i,'YouTube · '+i,'YouTube'],heading=(t,b='')=>'<div class="line"><h2>'+t+'</h2>'+b+'</div>'
+function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3600)}
+function save(){try{for(const [k,v] of Object.entries({studioQ:q,studioH:hist,studioP:pos,studioM:meta}))localStorage.setItem(k,JSON.stringify(v))}catch{say('บันทึกในเครื่องไม่ได้')}}
+function resetSearch(){serial++;results=[];term=''}
+function toggle(i){q=q.includes(i)?q.filter(x=>x!==i):[i,...q];save();render()}
+function grid(list){return '<div class="grid">'+list.filter(valid).map(i=>`<div class="tile"><button class="card" onclick="play('${i}')"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${i}/hqdefault.jpg"><b>${esc(info(i)[1])}</b><small>${esc(info(i)[2])}</small></button><button class="save" aria-label="${q.includes(i)?'นำออก':'ดูภายหลัง'}" onclick="toggle('${i}')">${q.includes(i)?'✓':'+'}</button></div>`).join('')+'</div>'}
+function go(n){remember();pairing.cancel();serial++;try{player?.destroy()}catch{}player=null;active='';document.body.classList.remove('cinema');page=n;render();scrollTo(0,0);if(n===4)$('query').focus()}
+function render(){
+ if(active)return
+ $('nav').innerHTML=['หน้าแรก','สำรวจ','ดูภายหลัง','ประวัติ'].map((t,i)=>`<button class="${i===page?'selected':''}" onclick="go(${i})">${t}</button>`).join('')
+ if(page===0){let i=hist.find(x=>pos[x]>2)||ids[0];app.innerHTML=`<section class="hero" style="--pic:url(https://i.ytimg.com/vi/${i}/maxresdefault.jpg)"><span>${esc(info(i)[2])}</span><h1>${esc(info(i)[1])}</h1><button class="primary" onclick="play('${i}')">▶　${pos[i]?'ดูต่อ':'เล่นวิดีโอ'}</button></section>`+account.home()+heading('คลิปคัดสรร')+grid(ids.filter(x=>x!==i));return}
+ if(page===5){app.innerHTML=account.libraryView();pairing.mount();return}
+ if(page===4){app.innerHTML=heading('ค้นหา')+'<form id="find"><input id="query" aria-label="ค้นหา" placeholder="ชื่อคลิปหรือลิงก์ YouTube" value="'+esc(term)+'" required><button class="primary">ค้นหา</button></form><p id="hint">'+(account.connected()?'ค้นหาบน YouTube':'ค้นหาในคลังหรือวางลิงก์คลิป · การค้นหาทั่ว YouTube ต้องเชื่อมบัญชี')+'</p><div id="hits">'+grid(results)+'</div>';$('find').onsubmit=find;return}
+ const list=[[],ids,q,hist][page];app.innerHTML=heading(['','สำรวจ','ดูภายหลัง · เครื่องนี้','ประวัติ · เครื่องนี้'][page])+(list.length?grid(list):'<p>ยังไม่มีคลิป</p>')
+}
+function parse(s){try{const u=new URL(/^https?:/i.test(s)?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/'),v=h==='youtu.be'?p[1]:h==='youtube.com'?(p[1]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[1])?p[2]:''):'';return valid(v)?v:''}catch{return ''}}
+async function find(e){e.preventDefault();let v=++serial;term=$('query').value.trim();let i=parse(term);if(i){results=[i];render();metadata(i);return}
+ results=[...new Set([...ids,...q,...hist])].filter(k=>info(k).join(' ').toLowerCase().includes(term.toLowerCase()));render()
+ if(account.connected()&&term){$('hint').textContent='กำลังค้นหา…';try{let r=await account.search(term);if(v!==serial)return;results=[...new Set([...r.ids,...results])];render()}catch{if(v===serial)$('hint').textContent='โหลด YouTube ไม่สำเร็จ'} }
+ if(v===serial&&!results.length)$('hits').textContent='ไม่พบคลิป ลองวางลิงก์วิดีโอ'
+}
+async function metadata(i){if(catalog[i]||meta[i])return;try{let r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url(i)));if(!r.ok)return;let a=await r.json();meta[i]=[i,a.title,a.author_name,0];save();if(!active&&[2,4].includes(page)&&!document.querySelector('#query:focus'))render()}catch{}}
+function play(i){
+ if(!valid(i))return
+ pairing.cancel();let v=++serial;active=i;document.body.classList.add('cinema');scrollTo(0,0)
+ app.innerHTML=`<div id="stage"><iframe title="YouTube" id="video" allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube.com/embed/${i}?enablejsapi=1&playsinline=1&autoplay=1&origin=${encodeURIComponent(location.origin)}&start=${Math.floor(Number(pos[i])||0)}"></iframe></div><div class="bar"><button onclick="go(page)">‹ กลับ</button><button onclick="jump(-10)">↶ 10 วิ</button><button id="pause" class="primary" onclick="flip()">เล่น</button><button onclick="jump(10)">10 วิ ↷</button><button onclick="full()">เต็มจอ</button></div>`
+ function bind(){if(serial!==v)return;player=new YT.Player('video',{events:{onStateChange:e=>{if(serial!==v)return;$('pause').textContent=e.data===1?'พัก':'เล่น';if(e.data===1){hist=[i,...hist.filter(k=>k!==i)].slice(0,100);save()}if(e.data===2)remember();if(e.data===0){delete pos[i];save()}},onError:()=>{if(serial===v)say('เล่นคลิปนี้ในเว็บไม่ได้ กรุณาเลือกคลิปอื่น')}}})}
+ if(window.YT?.Player)bind();else window.onYouTubeIframeAPIReady=bind
+}
+function remember(){if(active&&[1,2].includes(player?.getPlayerState?.())){pos[active]=player.getCurrentTime();save()}}
+function jump(n){if(!player?.seekTo)return say('รอวิดีโอพร้อม');player.seekTo(Math.max(0,player.getCurrentTime()+n),true)}
+function flip(){if(!player?.playVideo)return say('แตะเล่นบนวิดีโอ');player.getPlayerState()===1?player.pauseVideo():player.playVideo()}
+async function full(){try{await $('video').requestFullscreen()}catch{say('ลองใช้ปุ่มเต็มจอในวิดีโอ')}}
+if(location.hash.startsWith('#clip.')){
+ document.querySelector('header').remove();document.querySelector('footer').remove()
+ app.innerHTML='<section id="phone"><img width="110" src="brand.svg" alt="AVES Drive"><h1>รับส่งคลิป</h1><strong id="pin"></strong><p id="state">กำลังตรวจรหัส…</p><button class="primary" id="confirm" hidden></button></section>'
+ pairing.mobile()
+}else{render();setInterval(remember,5000);addEventListener('pagehide',remember);let api=document.createElement('script');api.src='https://www.youtube.com/iframe_api';document.head.append(api)}
+</script></html>
