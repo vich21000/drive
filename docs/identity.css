@@ -1,0 +1,14 @@
+body{--accent:#ff853e;background:#0d0d0e;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0c0b0adc,#100f0ee6),url("folds.webp") center/cover}
+header{background:#0c0b0bf7;border-bottom:1px solid #ffffff0d;margin-bottom:18px}
+#home{padding:0;background:none;min-height:48px}
+#home img{width:136px;display:block}
+.selected{background:#38251f;color:#ffad77}
+.eyebrow{color:#ffb888}
+#hero{background:#211611 url("folds.webp") center/cover}
+#intro{position:fixed;inset:0;z-index:20;background:#100c0b url("folds.webp") center/cover;display:flex;align-items:center;justify-content:flex-end;padding-right:7vw;animation:leave .4s ease 1.55s forwards;border-radius:0;width:100%;height:100%}
+#intro img{width:clamp(235px,29vw,530px);filter:drop-shadow(0 2px 12px #0008)}
+#intro span{position:absolute;bottom:6vh;right:7vw;color:white;text-shadow:0 1px 5px #000;font-size:15px}
+@keyframes leave{to{opacity:0;visibility:hidden}}
+@media(max-width:620px){#home img{width:104px}#intro{justify-content:center;padding:0}#intro span{right:0;width:100%;text-align:center}.heroNav{top:12px}#hero{padding-top:64px}h1{font-size:clamp(25px,7.5vw,36px)}}
+@media(prefers-reduced-motion:reduce){#intro{display:none}}
