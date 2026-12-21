@@ -19,7 +19,7 @@ const pairing=(()=>{
  }
  function panel(note){
    return '<section class="ytbox pairing">'+heading('YouTube ของฉัน')+note+
-    (ready?'<div id="pairZone" role="status">กำลังสร้างรหัสจับคู่…</div>':'<p>การจับคู่ด้วย QR ยังไม่เปิดใช้งาน</p><p>ระหว่างนี้ค้นหาในคลังหรือวางลิงก์คลิปเพื่อเล่นใน AVES DRIVE ได้</p>')+
+    (ready?'<div id="pairZone" role="status">กำลังสร้างรหัสจับคู่…</div>':'<p>ระบบรับส่ง QR พร้อมแล้ว กำลังรอการเปิดใช้ Google OAuth</p><p>ยังไม่สามารถเข้าสู่ระบบ YouTube ได้จนกว่าจะตั้งค่า Google Client ID</p><p>ระหว่างนี้ค้นหาในคลังหรือวางลิงก์คลิปเพื่อเล่นใน AVES DRIVE ได้</p>')+
     '<button onclick="go(4)">ค้นหาในคลัง</button></section>'
  }
  function mount(){if(ready&&$('pairZone'))start()}
