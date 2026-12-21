@@ -18,7 +18,7 @@ function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 let q=[...new Set(read('aves1',[]).filter(valid))],hist=read('avesHist',[]).filter(valid),pos=read('avesPos',{}),meta=read('avesMeta',{}),page=0,feature=0,group=0,active='',player,tick,timer,term='',auto=read('avesAuto',false),generation=0
 function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2600)}
 function save(){try{for(const [k,v] of Object.entries({aves1:q,avesHist:hist,avesPos:pos,avesMeta:meta,avesAuto:auto}))localStorage.setItem(k,JSON.stringify(v))}catch{say('บันทึกได้เฉพาะระหว่างเปิดหน้านี้')}}
-const info=i=>catalog[i]||meta[i]||[i,'YouTube · '+i,'เพิ่มจากลิงก์',0],thumb=i=>'https://i.ytimg.com/vi/'+i+'/hqdefault.jpg'
+const info=i=>account.info(i)||catalog[i]||meta[i]||[i,'YouTube · '+i,'เพิ่มจากลิงก์',0],thumb=i=>'https://i.ytimg.com/vi/'+i+'/hqdefault.jpg'
 const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 function nav(){$('nav').innerHTML=['หน้าแรก','สำรวจ','คิว ('+q.length+')','ประวัติ'].map((t,n)=>'<button class="'+(page===n&&!active?'selected':'')+'" onclick="go('+n+')">'+t+'</button>').join('')}
 function card(i,row=false){let [,name,author]=info(i),[sec,total]=pos[i]||[0,0];return `<button class="card" onclick="play('${i}')"><span class="cover"><img loading="lazy" src="${thumb(i)}" alt="" onerror="this.hidden=true">${sec&&total?'<span class="bar" style="width:'+Math.min(100,100*sec/total)+'%"></span>':''}</span><span class="title">${esc(name)}</span>${row?'':'<small>'+(sec?'ดูต่อ '+time(sec)+' · ':'')+esc(author)+'</small>'}</button>`}
@@ -33,7 +33,8 @@ function hero(){let i=ids[feature],[,name,sub]=info(i);return `<section id="hero
 function slide(n){feature=(feature+n+4)%4;render()}
 function go(n){stop();page=n;render();scrollTo(0,0);if(n===4)$('query').focus()}
 function render(){nav();let cont=hist.filter(i=>pos[i]?.[0]).slice(0,4)
-if(page===0)app.innerHTML=hero()+(cont.length?heading('ดูต่อจากครั้งก่อน')+grid(cont):'')+heading('คลิปคัดสรร','<button class="clear" onclick="go(1)">ดูทั้งหมด　↗</button>')+grid(ids.filter(i=>i!==ids[feature]).slice(0,4))+heading('เที่ยวเมือง')+grid(ids.filter(i=>info(i)[3]===2))+heading('ดนตรี')+grid(ids.filter(i=>info(i)[3]===3))
+if(page===0)app.innerHTML=hero()+account.home()+(cont.length?heading('ดูต่อจากครั้งก่อน')+grid(cont):'')+heading('คลิปคัดสรร','<button class="clear" onclick="go(1)">ดูทั้งหมด　↗</button>')+grid(ids.filter(i=>i!==ids[feature]).slice(0,4))+heading('เที่ยวเมือง')+grid(ids.filter(i=>info(i)[3]===2))+heading('ดนตรี')+grid(ids.filter(i=>info(i)[3]===3))
+if(page===5)app.innerHTML=account.libraryView()
 if(page===1)app.innerHTML=heading('สำรวจวิดีโอ')+'<div class="flex" id="modes">'+groups.map((g,n)=>`<button class="${group===n?'selected':''}" onclick="group=${n};render()">${g}</button>`).join('')+'</div>'+grid(ids.filter(i=>!group||info(i)[3]===group))
 if(page===2)app.innerHTML=heading('คิวของฉัน',q.length?'<button class="primary" onclick="play(q[0])">▶ เล่นตั้งแต่ต้นคิว</button>':'')+rows()
 if(page===3)app.innerHTML=heading('ประวัติในเครื่องนี้',hist.length?'<button onclick="clearHist()">ล้างประวัติ</button>':'')+(hist.length?grid(hist):'<p>คลิปที่เล่นในเว็บนี้จะแสดงที่นี่</p>')

@@ -12,3 +12,11 @@ header{background:#0c0b0bf7;border-bottom:1px solid #ffffff0d;margin-bottom:18px
 @keyframes leave{to{opacity:0;visibility:hidden}}
 @media(max-width:620px){#home img{width:104px}#intro{justify-content:center;padding:0}#intro span{right:0;width:100%;text-align:center}.heroNav{top:12px}#hero{padding-top:64px}h1{font-size:clamp(25px,7.5vw,36px)}}
 @media(prefers-reduced-motion:reduce){#intro{display:none}}
+#accountBtn{color:#ffb389;border:1px solid #904d2f;background:#291c16}
+.ytbox{max-width:720px;margin:6vh auto;padding:4%;background:#141517ed;border-radius:22px}
+.ytbox details{margin:20px 0;padding:16px;background:#22252a;border-radius:14px}
+.ytbox summary{cursor:pointer;padding:6px 0}
+.googleBtn{background:white;color:#191919}.googleBtn:hover{background:#ddd}
+.ytrow{width:100%;justify-content:flex-start;text-align:left;margin:5px 0;overflow-wrap:anywhere}
+@media(max-width:1100px){header{flex-wrap:wrap}nav{order:3;width:100%;justify-content:space-between}}
+@media(max-width:620px){.tools{gap:5px}.tools button{font-size:13px;padding:7px}#home img{width:82px}.ytbox{margin:1vh auto}.ytbox input{width:100%}}
