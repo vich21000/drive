@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS pairs(id TEXT PRIMARY KEY,secret TEXT NOT NULL,expires INTEGER NOT NULL,payload TEXT);
+CREATE INDEX IF NOT EXISTS pair_expiry ON pairs(expires);

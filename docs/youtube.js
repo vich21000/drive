@@ -1,51 +1,23 @@
 const account = (() => {
-  const configuredID = ''
-  const scope = 'https://www.googleapis.com/auth/youtube.readonly'
-  let access='',client=null,expiry,version=0,loading=false,message='',view='playlists',selected=null,connecting=false
+  let access='',expiry,version=0,loading=false,message='',view='playlists',selected=null
   let collections=[],likes=[],subscriptions=[],channel='',videoMap={},next='',records=[],busy=false
-  const idPattern=/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i
-  const clientID=()=>configuredID||read('avesGooglePublicId','')
   function paint(){
     $('accountBtn').textContent=access?'✓ YouTube ของฉัน':'เข้าสู่ระบบ YouTube'
     if(!active && (page===5||page===0||page===4))render()
   }
   function clear(msg=''){
-    resetSearch();version++;clearTimeout(expiry);access='';connecting=false;loading=false;busy=false
+    resetSearch();version++;clearTimeout(expiry);access='';loading=false;busy=false
     collections=[];likes=[];subscriptions=[];videoMap={};records=[];next='';channel='';view='playlists';selected=null;message=msg;paint()
   }
-  function init(){
-    if(!clientID()||!window.google?.accounts?.oauth2)return
-    client=google.accounts.oauth2.initTokenClient({client_id:clientID(),scope,include_granted_scopes:false,
-      callback:r=>{
-        if(!connecting)return
-        connecting=false
-        if(!r.access_token||r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)){clear('ไม่ได้รับสิทธิ์อ่าน YouTube ลองเลือกบัญชีอีกครั้ง');return}
-        access=r.access_token;version++
-        expiry=setTimeout(()=>clear('สิทธิ์หมดอายุ กรุณาเชื่อมต่อใหม่'),Math.max(1,(Number(r.expires_in)||3600)-30)*1000)
-        load()
-      },error_callback:()=>{if(connecting)clear('เปิดหน้าต่าง Google ไม่สำเร็จ หรือหน้าต่างถูกปิด ลองอนุญาตป๊อปอัปในเบราว์เซอร์') }
-    })
-    paint()
-  }
-  function sdk(){
-    if(!clientID())return
-    if(window.google?.accounts?.oauth2){init();return}
-    let s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=init;s.onerror=()=>clear('โหลด Google ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช');document.head.append(s)
-  }
-  function setID(e){
-    e.preventDefault();let value=$('publicClient').value.trim()
-    if(!idPattern.test(value)){say('ใช้เฉพาะ Web Client ID ที่ลงท้ายด้วย .apps.googleusercontent.com');return}
-    try{localStorage.setItem('avesGooglePublicId',JSON.stringify(value))}catch{say('เบราว์เซอร์ไม่อนุญาตให้จำ Client ID');return}
-    client=null;clear();sdk()
-  }
-  function login(){
-    if(!client||connecting)return
-    message='';connecting=true
-    try{client.requestAccessToken({prompt:'select_account'});paint()}catch{clear('เปิด Google ไม่สำเร็จ โปรดลองอีกครั้ง')}
+  function accept(token,seconds){
+    clearTimeout(expiry)
+    access=token;version++
+    expiry=setTimeout(()=>clear('สิทธิ์หมดอายุ กรุณาเชื่อมต่อใหม่'),Math.max(1,seconds-30)*1000)
+    load()
   }
   function logout(revoke=false){
     let old=access;clear('ออกจากระบบในแท็บนี้แล้ว')
-    if(revoke&&old)google.accounts.oauth2.revoke(old,r=>say(r.success?'ยกเลิกสิทธิ์แล้ว':'ตรวจสิทธิ์อีกครั้งที่บัญชี Google'))
+    if(revoke&&old)fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:old})}).then(r=>say(r.ok?'ยกเลิกสิทธิ์แล้ว':'โปรดตรวจสิทธิ์ในบัญชี Google')).catch(()=>say('โปรดตรวจสิทธิ์ในบัญชี Google'))
   }
   async function get(method,params){
     let r=await fetch('https://www.googleapis.com/youtube/v3/'+method+'?'+new URLSearchParams({maxResults:50,...params}),{headers:{Authorization:'Bearer '+access},credentials:'omit',cache:'no-store',redirect:'error'})
@@ -96,8 +68,7 @@ const account = (() => {
   function libraryView(){
     const note=message?'<p role="status">'+esc(message)+'</p>':''
     if(!access){
-      let setup=configuredID?'':'<details '+(clientID()?'':'open')+'><summary>ตั้งค่า Google OAuth บนเครื่องนี้</summary><p>ใช้ Web Client ID ของ AVES Drive ที่เชื่อถือได้เท่านั้น กำหนด JavaScript origin เป็น https://vich21000.github.io และเปิด YouTube Data API v3</p><form onsubmit="account.setID(event)"><input id="publicClient" aria-label="Web Client ID" placeholder="Web Client ID" required autocomplete="off"><button>บันทึก</button></form><small>ห้ามกรอกรหัสผ่านหรือ Client Secret ที่นี่</small></details>'
-      return '<section class="ytbox">'+heading('YouTube ของฉัน')+'<p>ดูเพลย์ลิสต์ วิดีโอที่ชอบ และช่องที่ติดตาม ด้วยสิทธิ์อ่านอย่างเดียว</p>'+note+(clientID()?'<button class="googleBtn" onclick="account.login()" '+(!client||connecting?'disabled':'')+'>'+(connecting?'รอยืนยันจาก Google…':client?'เชื่อมต่อบัญชี Google':'กำลังโหลด Google…')+'</button>':'<p>ต้องตั้งค่า Web Client ID ก่อนใช้งานครั้งแรก</p>')+'<p><small>สิทธิ์อยู่ในหน่วยความจำของแท็บนี้ เมื่อรีเฟรชหรือหมดอายุต้องเชื่อมต่อใหม่ คิวและประวัติในเครื่องยังคงอยู่หลังออกจากระบบ</small></p>'+setup+'<a href="https://www.youtube.com/" target="_blank" rel="noopener">เปิด YouTube โดยตรง ↗</a></section>'
+      return pairing.panel(note)
     }
     const top=heading(esc(channel||'YouTube ของฉัน'))+'<div class="flex wrap"><button onclick="account.load()">โหลดใหม่</button><button onclick="account.logout()">ออกจากระบบ</button><button onclick="account.logout(true)">ยกเลิกสิทธิ์ Google</button></div>'+note
     if(loading)return top+'<p>กำลังโหลดคลัง YouTube…</p>'
@@ -126,5 +97,5 @@ const account = (() => {
     }
     return {ids:out,next:data.nextPageToken||''}
   }
-  return {search,connected:()=>Boolean(access),setID,login,logout,load,open,tab,home,libraryView,sdk,info:i=>videoMap[i]}
+  return {search,connected:()=>Boolean(access),accept,logout,load,open,tab,home,libraryView,info:i=>videoMap[i]}
 })()

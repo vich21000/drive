@@ -1,0 +1,7 @@
+# AVES Drive pairing
+Use Cloudflare Workers Free and D1 Free. Do not enable billing. Restrict the Google OAuth test audience to accounts you authorize. Use a dedicated origin when sharing an account with other developers, since all GitHub Pages projects under one hostname share the same browser origin.
+
+1. In Google Cloud, create an AVES Drive project, enable YouTube Data API v3, configure Google Auth Platform and add your test account and youtube.readonly scope. Create a Web application OAuth client with authorized JavaScript origin https://vich21000.github.io (no path). Never publish the client secret or tokens.
+2. Create a D1 database named aves-drive-pair. Apply schema.sql, bind DB to the worker and deploy worker.mjs. For Wrangler, copy wrangler.toml.example to wrangler.toml, supply the D1 ID, run wrangler d1 execute aves-drive-pair --remote --file=schema.sql then wrangler deploy. Keep the cleanup cron enabled. Restrict request rates at the host before public use.
+3. Set docs/config.js clientId to the public OAuth web client ID and relay to the HTTPS Worker origin without a trailing slash. Bump the config.js version in both HTML files.
+4. Open the parked car's account screen, scan the QR from a trusted phone, verify both codes match, choose Google and grant read access. Test sign-out, expired QR and wrong-code behavior. The car receives a time-limited access token only in memory, no refresh token. Google sign-in does not sign the embedded video player into a Premium account.

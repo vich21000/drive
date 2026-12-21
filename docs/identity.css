@@ -50,3 +50,10 @@ nav button{padding-inline:12px}.tools button{padding-inline:13px}
 .cinemaBar button{border-radius:999px;font-variant-numeric:tabular-nums}
 #playToggle{background:#fff;color:#141414;font-weight:800}
 @media(min-width:700px){.cinemaBar{padding-inline:2%;gap:1.4vw}}
+.searchNote{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 24px;flex-wrap:wrap}
+.searchNote p{margin:0;flex:1;min-width:210px}
+.pairGrid{display:grid;grid-template-columns:minmax(190px,45%) 1fr;align-items:center;gap:26px;line-height:1.65;margin-bottom:22px}
+.pairGrid svg{width:100%;border:6px solid white;border-radius:10px}
+.pairGrid h2{font-size:34px;letter-spacing:.13em;color:#ff914e}
+.pairing button{margin:6px 0}
+@media(max-width:540px){.pairGrid{grid-template-columns:1fr}.pairGrid svg{max-width:250px;margin:auto}}
