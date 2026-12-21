@@ -89,7 +89,7 @@ async function expandVideo(){
 async function metadata(i){if(catalog[i]||meta[i])return;try{let r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url(i)));if(!r.ok)return;let a=await r.json();meta[i]=[i,a.title,a.author_name,0];save();if(!active&&page===2)render()}catch{}}
 function remember(){try{if(player?.getPlayerState()===1||player?.getPlayerState()===2){let t=player.getCurrentTime(),d=player.getDuration();if(d>0&&t>2){pos[active]=[t,d];save()}}}catch{}}
 function stop(){document.body?.classList.remove('cinema');remember();clearInterval(tick);generation++;try{player?.destroy()}catch{}player=null;active=''}
-function play(i){stop();let gen=generation;active=i;document.body?.classList.add('cinema');nav();scrollTo(0,0);app.innerHTML=`<div id="player"><div><div class="frame"><iframe id="video" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="YouTube" src="https://www.youtube.com/embed/${i}?enablejsapi=1&fs=1&autoplay=1&playsinline=1&origin=${encodeURIComponent(location.origin)}&start=${Math.floor(pos[i]?.[0]||0)}"></iframe></div><div class="cinemaBar"><button onclick="go(page)">‹ กลับ</button><button onclick="stepClip(-1)" aria-label="คลิปก่อนหน้า">◀ ก่อนหน้า</button><button id="playToggle" class="primary" onclick="toggleVideo()">▶ เล่น</button><button onclick="stepClip(1)" aria-label="คลิปถัดไป">ถัดไป ▶</button><button onclick="expandVideo()">⛶ เต็มจอ</button></div>${heading(esc(info(i)[1]))}<div class="flex wrap"><button id="switch" onclick="toggle(active)"></button><a href="${url(i)}">เปิดใน YouTube ↗</a><button onclick="go(4)">ค้นหาคลิป</button></div><p id="error"></p></div><aside><div class="line"><h2>คิว</h2><button id="auto" onclick="auto=!auto;save();autoLabel()"></button></div><div id="side"></div></aside></div>`;refresh();autoLabel()
+function play(i){stop();let gen=generation;active=i;document.body?.classList.add('cinema');nav();scrollTo(0,0);app.innerHTML=`<div id="player"><div><div class="frame"><iframe id="video" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="YouTube" src="https://www.youtube.com/embed/${i}?enablejsapi=1&fs=1&autoplay=1&playsinline=1&origin=${encodeURIComponent(location.origin)}&start=${Math.floor(pos[i]?.[0]||0)}"></iframe></div><div class="cinemaBar"><button onclick="go(page)">‹ กลับ</button><button onclick="seekTime(-10)" aria-label="ย้อน 10 วินาที">↶ 10 วิ</button><button id="playToggle" class="primary" onclick="toggleVideo()">▶ เล่น</button><button onclick="seekTime(10)" aria-label="ข้าม 10 วินาที">10 วิ ↷</button><button onclick="expandVideo()">⛶ เต็มจอ</button></div>${heading(esc(info(i)[1]))}<div class="flex wrap"><button id="switch" onclick="toggle(active)"></button><a href="${url(i)}">เปิดใน YouTube ↗</a><button onclick="go(4)">ค้นหาคลิป</button></div><p id="error"></p></div><aside><div class="line"><h2>คิว</h2><div class="flex"><button onclick="stepClip(-1)">ก่อนหน้า</button><button onclick="stepClip(1)">ถัดไป</button></div><button id="auto" onclick="auto=!auto;save();autoLabel()"></button></div><div id="side"></div></aside></div>`;refresh();autoLabel()
 function bind(){if(gen!==generation)return;player=new YT.Player('video',{events:{onReady:e=>{if(gen===generation)syncButton(e.target.getPlayerState())},onStateChange:e=>{if(gen!==generation)return;syncButton(e.data);if(e.data===2)remember();if(e.data===1){hist=[i,...hist.filter(x=>x!==i)].slice(0,100);save();clearInterval(tick);tick=setInterval(remember,4000)}if(e.data===0){clearInterval(tick);delete pos[i];save();if(auto)next()}},onError:()=>{if(gen===generation)$('error').textContent='เล่นในเว็บไม่ได้ ลองเปิดใน YouTube โดยตรง'}}})}
 if(window.YT?.Player)bind();else window.onYouTubeIframeAPIReady=bind}
 function autoLabel(){$('auto').textContent='เล่นต่อเนื่อง · '+(auto?'เปิด':'ปิด')}
@@ -98,7 +98,7 @@ window.addEventListener('pagehide',remember);render();q.forEach(metadata);let sc
 
 function syncButton(state){
  const b=$('playToggle')
- if(b)b.textContent=state===1||state===3?'Ⅱ หยุด':'▶ เล่น'
+ if(b)b.textContent=state===1||state===3?'Ⅱ พัก':'▶ เล่น'
 }
 function toggleVideo(){
  if(typeof player?.getPlayerState!=='function'){say('แตะปุ่มเล่นบนภาพวิดีโอ');return}
@@ -113,4 +113,9 @@ function stepClip(direction){
  let id=index<0?null:list[index+direction]
  if(id)play(id)
  else say(direction===1?'ไม่มีคลิปถัดไป':'ไม่มีคลิปก่อนหน้า')
+}
+
+function seekTime(offset){
+ if(typeof player?.seekTo!=='function'||!player.getDuration()){say('เริ่มเล่นคลิปก่อนเลื่อนเวลา');return}
+ player.seekTo(Math.max(0,Math.min(player.getDuration(),player.getCurrentTime()+offset)),true)
 }
