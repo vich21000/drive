@@ -1,11 +1,136 @@
-<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><title>AVES Drive · Cinema</title>
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><title>AVES Drive · YouTube</title>
 <style>
 *{box-sizing:border-box}body{background:#0b0d12;color:#faf8f6;margin:0;font:18px/1.45 Arial,Tahoma,sans-serif;color-scheme:dark}button,input,a{font:inherit;color:inherit;background:#20242e;border:0;border-radius:18px;min-height:56px;padding:10px 18px;font-weight:600;cursor:pointer;text-decoration:none}button:hover,button:focus-visible,.selected{background:#383c48}button:active{transform:scale(.97)}.primary{background:#ff945c;color:#180d07}.primary:hover{background:#ffb58a}header,.flex,.line,form,.bar{display:flex;align-items:center;gap:10px}.wrap,.line{flex-wrap:wrap}header{padding:16px 4%;justify-content:space-between;flex-wrap:wrap}header img{width:122px}main{padding:0 4% 40px}.hero{background:linear-gradient(90deg,#10131af7,transparent 95%),linear-gradient(0deg,#10131ab3,transparent),var(--pic) center/cover;min-height:clamp(275px,42vh,500px);padding:4%;display:flex;flex-direction:column;align-items:flex-start;justify-content:end;border-radius:26px;overflow:hidden}h1{font-size:clamp(28px,4vw,60px);line-height:1.15;margin:8px 0 22px;max-width:840px;overflow-wrap:anywhere}h2{font-size:25px;margin:24px 0 14px}.grid{display:grid;gap:20px 14px;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr))}.tile{position:relative;min-width:0}.card{display:block;width:100%;background:transparent;padding:0;text-align:left}.card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;background:#20242e}.card b,small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.save{position:absolute;top:8px;right:8px;border-radius:50%;min-height:48px;width:48px;padding:0;background:#090a0ddd;font-size:25px}small,p,footer{color:#b6bbc8;font-weight:400}footer{font-size:15px;padding:15px 4%}form input{flex:1;min-width:0;cursor:text}#msg{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#303440;border-radius:18px;padding:13px;z-index:3}#msg:empty{display:none}.ytbox{max-width:750px;margin:2vh auto}.pairGrid{display:grid;grid-template-columns:minmax(200px,44%) 1fr;align-items:center;gap:20px}.pairGrid svg{width:100%;border:8px solid white;border-radius:12px}.pairGrid h2,#pin{font-size:35px;letter-spacing:.14em;color:#ff945c}.ytrow{display:block;margin:10px 0;width:100%}.cinema header,.cinema footer{display:none}.cinema main{padding:0;background:black;height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}.bar{justify-content:center;padding:8px 1%;background:#101218;gap:1vw}.bar button{min-width:0;flex:1;max-width:170px;padding:4px;font-size:clamp(15px,2vw,24px);border-radius:999px;min-height:clamp(56px,9vh,84px)}iframe{width:100%;height:100%;border:0}#stage{min-height:0;display:grid;place-items:center}#stage:fullscreen{background:black}nav{display:flex;gap:6px;overflow:auto}nav button{white-space:nowrap;background:transparent}#phone{max-width:480px;margin:6vh auto;padding:20px}
 @media(max-width:900px){nav{order:3;width:100%}nav button{flex:1;padding:8px;font-size:16px}header img{width:100px}.tools button{padding:8px;font-size:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{font-size:16px}}@media(max-width:540px){.pairGrid{display:block}.pairGrid svg{max-width:240px}.hero{padding:18px}.grid{gap:14px 9px}.save{width:40px;min-height:40px}.tools{gap:4px}header img{width:80px}.bar button{font-size:14px}form button{padding:8px}}
 </style>
 <header><img src="brand.svg" alt="AVES Drive"><nav id="nav"></nav><div class="flex tools"><button onclick="go(4)">ค้นหา</button><button class="primary" id="accountBtn" onclick="go(5)">เข้าสู่ระบบ YouTube</button></div></header>
 <main id="app"></main><footer>จอกลางรถ · ดูวิดีโอเมื่อจอดเข้าเกียร์ P เท่านั้น</footer><div id="msg" role="status"></div>
-<script src="config.js?v=10"></script><script src="qr.js?v=7"></script><script src="youtube.js?v=7"></script><script>
+<script src="config.js?v=10"></script><script src="qr.js?v=7"></script><script>
+const account = (() => {
+  let access='',expiry,version=0,loading=false,message='',view='playlists',selected=null
+  let popular=[],collections=[],likes=[],subscriptions=[],channel='',videoMap={},next='',records=[],busy=false
+  function paint(){
+    $('accountBtn').textContent=access?'✓ YouTube ของฉัน':'เข้าสู่ระบบ YouTube'
+    if(!active && (page===5||page===0||(page===4&&!access)))render()
+  }
+  function clear(msg=''){
+    resetSearch();version++;clearTimeout(expiry);access='';loading=false;busy=false
+    popular=[];collections=[];likes=[];subscriptions=[];videoMap={};records=[];next='';channel='';view='playlists';selected=null;message=msg;paint()
+  }
+  function accept(token,seconds){
+    clearTimeout(expiry)
+    access=token;version++;page=0;scrollTo(0,0)
+    expiry=setTimeout(()=>clear('สิทธิ์หมดอายุ กรุณาเชื่อมต่อใหม่'),Math.max(1,seconds-30)*1000)
+    load()
+  }
+  function logout(revoke=false){
+    let old=access;clear('ออกจากระบบในแท็บนี้แล้ว')
+    if(revoke&&old)fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:old})}).then(r=>say(r.ok?'ยกเลิกสิทธิ์แล้ว':'โปรดตรวจสิทธิ์ในบัญชี Google')).catch(()=>say('โปรดตรวจสิทธิ์ในบัญชี Google'))
+  }
+  async function get(method,params){
+    let r=await fetch('https://www.googleapis.com/youtube/v3/'+method+'?'+new URLSearchParams({maxResults:50,...params}),{headers:{Authorization:'Bearer '+access},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
+    if(!r.ok){
+      const body=await r.json().catch(()=>({}))
+      const reason=body.error?.errors?.[0]?.reason||body.error?.details?.[0]?.reason||''
+      let err=Error(String(r.status));err.reason=/^[a-zA-Z0-9_-]+$/.test(reason)?reason:'';throw err
+    }
+    return r.json()
+  }
+  function vids(items,playlist=false){
+    let out=[]
+    for(let x of items){
+      let s=x.snippet,id=playlist?s?.resourceId?.videoId:x.id
+      if(!valid(id)||!s||['Deleted video','Private video'].includes(s.title))continue
+      videoMap[id]=[id,s.title,s.videoOwnerChannelTitle||s.channelTitle||'YouTube',0];out.push(id)
+    }
+    return out
+  }
+  function problem(e){
+    if(e.message==='401'){clear('กรุณาเข้าสู่ระบบอีกครั้ง');return}
+    message=explain(e)
+  }
+  function explain(e){
+    const reason=e.reason||''
+    if(/accessNotConfigured|SERVICE_DISABLED/i.test(reason))return 'ยังไม่ได้เปิด YouTube Data API v3 ในโปรเจกต์ Google Cloud · '+reason
+    if(/quota|LimitExceeded/i.test(reason))return 'โควตา YouTube API เต็มแล้ว · '+reason
+    if(e.message==='403')return 'YouTube ปฏิเสธคำขอ 403 · '+(reason||'ตรวจสิทธิ์ YouTube และการเปิด API')
+    if(e.message==='401')return 'สิทธิ์หมดอายุ กรุณาเชื่อมบัญชีใหม่'
+    return 'โหลด YouTube ไม่สำเร็จ ลองตรวจอินเทอร์เน็ตแล้วกดโหลดใหม่'
+  }
+  async function load(){
+    if(loading||!access)return
+    let v=++version;message='';loading=true;selected=null;busy=false;paint()
+    let res=await Promise.allSettled([get('channels',{part:'snippet',mine:true}),get('playlists',{part:'snippet',mine:true}),get('videos',{part:'snippet',myRating:'like'}),get('subscriptions',{part:'snippet',mine:true,order:'alphabetical'}),get('videos',{part:'snippet',chart:'mostPopular',regionCode:'TH',maxResults:16})])
+    if(v!==version)return
+    loading=false
+    channel=res[0].value?.items?.[0]?.snippet?.title||'YouTube'
+    collections=(res[1].value?.items||[]).filter(x=>/^[\w-]+$/.test(x.id))
+    likes=vids(res[2].value?.items||[])
+    popular=vids(res[4].value?.items||[])
+    subscriptions=res[3].value?.items||[]
+    const error=res.find(x=>x.reason?.message==='401')||res.find(x=>x.reason)
+    if(error)problem(error.reason)
+    paint()
+  }
+  async function open(index,more=false){
+    if(!access||busy||!collections[index])return
+    const v=++version
+    if(!more){selected=index;records=[];next=''}
+    busy=true;message='';paint()
+    try{
+      let data=await get('playlistItems',{part:'snippet',playlistId:collections[index].id,...(next?{pageToken:next}:{})})
+      if(v!==version)return
+      records.push(...vids(data.items||[],true));next=data.nextPageToken||''
+    }catch(e){if(v===version)problem(e)}
+    if(v===version){busy=false;paint()}
+  }
+  function tab(t){if(busy)version++;busy=false;selected=null;view=t;paint()}
+  function home(){
+    if(!access)return ''
+    const banner=heading(esc(channel||'YouTube ของฉัน'),'<button class="primary" onclick="go(4)">ค้นหา YouTube</button>')+
+    '<div class="flex wrap"><button onclick="go(5)">คลังและช่องที่ติดตาม</button><button onclick="account.load()">โหลดใหม่</button></div>'
+    if(loading)return banner+'<p role="status">กำลังโหลดข้อมูล YouTube…</p>'
+    return banner+(message?'<p role="alert">'+esc(message)+'</p>':'')+
+    (likes.length?heading('วิดีโอที่ชอบ')+grid(likes.slice(0,8)):'')+
+    (popular.length?heading('กำลังนิยมในไทย')+grid(popular):'')+
+    (!likes.length&&!popular.length&&!message?'<p>ยังไม่มีคลิปในหน้านี้ ลองค้นหาหรือเปิดคลังของคุณ</p>':'')
+  }
+  function libraryView(){
+    const note=message?'<p role="status">'+esc(message)+'</p>':''
+    if(!access){
+      return pairing.panel(note)
+    }
+    const top=heading(esc(channel||'YouTube ของฉัน'))+'<div class="flex wrap"><button onclick="account.load()">โหลดใหม่</button><button onclick="account.logout()">ออกจากระบบ</button><button onclick="account.logout(true)">ยกเลิกสิทธิ์ Google</button></div>'+note
+    if(loading)return top+'<p>กำลังโหลดคลัง YouTube…</p>'
+    let tabs='<div class="flex wrap" id="modes">'+[['playlists','เพลย์ลิสต์'],['likes','วิดีโอที่ชอบ'],['channels','ช่องที่ติดตาม']].map(([id,t])=>`<button class="${view===id?'selected':''}" onclick="account.tab('${id}')">${t}</button>`).join('')+'</div>'
+    let body=''
+    if(selected!==null)body=heading(esc(collections[selected].snippet.title),'<button onclick="account.tab(\'playlists\')">กลับ</button>')+grid(records)+(busy?'<p>กำลังโหลด…</p>':next?'<button onclick="account.open('+selected+',true)">โหลดเพิ่ม</button>':records.length?'':'<p>ไม่มีวิดีโอที่เปิดได้</p>')
+    else if(view==='likes'&&likes.length)body=grid(likes)
+    else if(view==='playlists')body=collections.map((x,k)=>`<button class="ytrow" onclick="account.open(${k})">▤　${esc(x.snippet.title)}　›</button>`).join('')
+    else if(view==='channels')body=subscriptions.filter(x=>/^[\w-]+$/.test(x.snippet?.resourceId?.channelId||'')).map(x=>`<a class="ytrow" href="https://www.youtube.com/channel/${x.snippet.resourceId.channelId}" target="_blank" rel="noopener">${esc(x.snippet.title)} ↗</a>`).join('')
+    return top+tabs+(body||'<p>ไม่มีรายการที่แสดงได้</p>')+(selected===null?'<p><small>แสดงสูงสุด 50 รายการต่อหมวด</small></p>':'')
+  }
+  async function search(query,token){
+    if(!access)throw Error('401')
+    const auth=access
+    let data
+    try{data=await get('search',{part:'snippet',type:'video',videoEmbeddable:'true',videoSyndicated:'true',q:query,maxResults:16,relevanceLanguage:'th',regionCode:'TH',...(token?{pageToken:token}:{})})}
+    catch(err){if(err.message==='401'&&access===auth)problem(err);throw err}
+    if(access!==auth)throw Error('401')
+    let out=[]
+    const decode=s=>String(s||'').replace(/&(amp|quot|#39|lt|gt);/g,(_,k)=>({amp:'&',quot:'"', '#39':"'",lt:'<',gt:'>'})[k])
+    for(const row of data.items||[]){
+      const id=row.id?.videoId,s=row.snippet
+      if(!valid(id)||!s)continue
+      videoMap[id]=[id,decode(s.title),decode(s.channelTitle),0]
+      out.push(id)
+    }
+    return {ids:out,next:data.nextPageToken||''}
+  }
+  return {search,explain,connected:()=>Boolean(access),accept,logout,load,open,tab,home,libraryView,info:i=>videoMap[i]}
+})()
+
+</script><script>
 const pairing=(()=>{
  const cfg=DRIVE_CONFIG
  const ready=/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(cfg.clientId)&&/^https:\/\/[a-z0-9.-]+$/i.test(cfg.relay)
@@ -75,7 +200,7 @@ const pairing=(()=>{
          if(typeof token!=='string'||!token||!(expires>Date.now()))throw Error('invalid')
          session=null;cancel();account.accept(token,Math.min(3600,(expires-Date.now())/1000));return
        }
-      }catch(e){if(e.message!=='Failed to fetch')return fail('การจับคู่สิ้นสุดแล้ว')}
+      }catch(e){if(e.message==='410')return fail('QR หมดอายุหรือถูกใช้แล้ว กรุณาสแกนใหม่');if(e.message!=='Failed to fetch'&&e.name!=='TimeoutError')return fail('รับสิทธิ์จากมือถือไม่สำเร็จ กรุณาสแกนใหม่')}
       if(seq===run)timeout=setTimeout(poll,3500)
     }
     timeout=setTimeout(poll,2500)
@@ -169,6 +294,7 @@ function go(n){remember();pairing.cancel();serial++;try{player?.destroy()}catch{
 function render(){
  if(active)return
  $('nav').innerHTML=['หน้าแรก','สำรวจ','ดูภายหลัง','ประวัติ'].map((t,i)=>`<button class="${i===page?'selected':''}" onclick="go(${i})">${t}</button>`).join('')
+ if(page===0&&account.connected()){app.innerHTML=account.home();return}
  if(page===0){let i=hist.find(x=>pos[x]>2)||ids[0];app.innerHTML=`<section class="hero" style="--pic:url(https://i.ytimg.com/vi/${i}/maxresdefault.jpg)"><span>${esc(info(i)[2])}</span><h1>${esc(info(i)[1])}</h1><button class="primary" onclick="play('${i}')">▶　${pos[i]?'ดูต่อ':'เล่นวิดีโอ'}</button></section>`+account.home()+heading('คลิปคัดสรร')+grid(ids.filter(x=>x!==i));return}
  if(page===5){app.innerHTML=account.libraryView();pairing.mount();return}
  if(page===4){app.innerHTML=heading('ค้นหา')+'<form id="find"><input id="query" aria-label="ค้นหา" placeholder="ชื่อคลิปหรือลิงก์ YouTube" value="'+esc(term)+'" required><button class="primary">ค้นหา</button></form><p id="hint">'+(account.connected()?'ค้นหาบน YouTube':'ค้นหาในคลังหรือวางลิงก์คลิป · การค้นหาทั่ว YouTube ต้องเชื่อมบัญชี')+'</p><div id="hits">'+grid(results)+'</div>';$('find').onsubmit=find;return}
@@ -177,7 +303,7 @@ function render(){
 function parse(s){try{const u=new URL(/^https?:/i.test(s)?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/'),v=h==='youtu.be'?p[1]:h==='youtube.com'?(p[1]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[1])?p[2]:''):'';return valid(v)?v:''}catch{return ''}}
 async function find(e){e.preventDefault();let v=++serial;term=$('query').value.trim();let i=parse(term);if(i){results=[i];render();metadata(i);return}
  results=[...new Set([...ids,...q,...hist])].filter(k=>info(k).join(' ').toLowerCase().includes(term.toLowerCase()));render()
- if(account.connected()&&term){$('hint').textContent='กำลังค้นหา…';try{let r=await account.search(term);if(v!==serial)return;results=[...new Set([...r.ids,...results])];render()}catch{if(v===serial)$('hint').textContent='โหลด YouTube ไม่สำเร็จ'} }
+ if(account.connected()&&term){$('hint').textContent='กำลังค้นหา…';try{let r=await account.search(term);if(v!==serial)return;results=[...new Set([...r.ids,...results])];render()}catch(e){if(v===serial){$('hint').textContent=account.explain(e);return}} }
  if(v===serial&&!results.length)$('hits').textContent='ไม่พบคลิป ลองวางลิงก์วิดีโอ'
 }
 async function metadata(i){if(catalog[i]||meta[i])return;try{let r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url(i)));if(!r.ok)return;let a=await r.json();meta[i]=[i,a.title,a.author_name,0];save();if(!active&&[2,4].includes(page)&&!document.querySelector('#query:focus'))render()}catch{}}
