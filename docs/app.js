@@ -38,15 +38,58 @@ if(page===5)app.innerHTML=account.libraryView()
 if(page===1)app.innerHTML=heading('สำรวจวิดีโอ')+'<div class="flex" id="modes">'+groups.map((g,n)=>`<button class="${group===n?'selected':''}" onclick="group=${n};render()">${g}</button>`).join('')+'</div>'+grid(ids.filter(i=>!group||info(i)[3]===group))
 if(page===2)app.innerHTML=heading('คิวของฉัน',q.length?'<button class="primary" onclick="play(q[0])">▶ เล่นตั้งแต่ต้นคิว</button>':'')+rows()
 if(page===3)app.innerHTML=heading('ประวัติในเครื่องนี้',hist.length?'<button onclick="clearHist()">ล้างประวัติ</button>':'')+(hist.length?grid(hist):'<p>คลิปที่เล่นในเว็บนี้จะแสดงที่นี่</p>')
-if(page===4){app.innerHTML=heading('ค้นหาและเพิ่มคลิป')+`<form onsubmit="submitSearch(event)"><input id="query" value="${esc(term)}" oninput="term=this.value;results()" placeholder="ชื่อคลิป ช่อง หรือ URL จาก YouTube" aria-label="ค้นหา" required><button class="primary" id="action"></button></form><div id="results"></div>`;results()}}
+if(page===4){app.innerHTML=heading('ค้นหาคลิปใหม่')+`<form onsubmit="submitSearch(event)"><input id="query" value="${esc(term)}" oninput="term=this.value;results()" placeholder="ชื่อคลิป ช่อง หรือลิงก์ YouTube" aria-label="ค้นหา" required><button class="primary" id="action"></button></form><div id="results"></div>`;results()}}
 function clearHist(){if(confirm('ลบประวัติและตำแหน่งดูต่อในเครื่องนี้?')){hist=[];pos={};save();render()}}
 function parse(s){try{const u=new URL(/^https?:/i.test(s)?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/'),v=h==='youtu.be'?p[1]:h==='youtube.com'?(p[1]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[1])?p[2]:''):'';return valid(v)?v:''}catch{return ''}}
-function results(){let s=term.trim(),i=parse(s),matches=[...new Set([...ids,...q,...hist])].filter(k=>info(k).join(' ').toLowerCase().includes(s.toLowerCase()));$('action').textContent=i?'＋ เข้าคิว':'YouTube ↗';$('results').innerHTML=i?grid([i]):heading('ในคลังนี้ · '+matches.length)+grid(matches)+(matches.length?'':'<p>กด YouTube ↗ เพื่อค้นหาต่อบน YouTube</p>')}
-function submitSearch(e){e.preventDefault();let s=term.trim(),i=parse(s);if(i){if(!q.includes(i))q.push(i);save();term='';go(2);metadata(i)}else if(/https?:|youtu\.be|youtube\.com/i.test(s))say('กรุณาวางลิงก์วิดีโอรายคลิป');else if(s)location.href='https://www.youtube.com/results?search_query='+encodeURIComponent(s)}
+let searchData={query:'',items:[],next:'',error:'',pending:false}
+function resetSearch(){searchData={query:'',items:[],next:'',error:'',pending:false}}
+function youtubeURL(s){return 'https://www.youtube.com/results?search_query='+encodeURIComponent(s)}
+function results(){
+ let s=term.trim(),i=parse(s),online=account.connected(),matches=[...new Set([...ids,...q,...hist])].filter(k=>info(k).join(' ').toLowerCase().includes(s.toLowerCase()))
+ let data=searchData.query===s&&s?searchData:null
+ $('action').textContent=i?'＋ เข้าคิว':online?'ค้นหา':'ค้นหาใน YouTube ↗'
+ $('action').disabled=!!data?.pending
+ if(i){$('results').innerHTML=grid([i]);return}
+ let remote=''
+ if(data&&online){
+  remote=heading('YouTube · '+esc(s),'<a href="'+youtubeURL(s)+'">เปิดใน YouTube ↗</a>')+grid(data.items)
+  remote+=data.pending?'<p role="status">กำลังค้นหา…</p>':data.error?'<p role="alert">'+esc(data.error)+'</p>':!data.items.length?'<p>ไม่พบคลิปที่ฝังในเว็บได้ ลองเปลี่ยนคำค้น</p>':data.next?'<button class="more" onclick="searchOnline(true)">โหลดเพิ่ม</button>':''
+ }
+ let note=online?'':'<p class="hint">ค้นหาคลิปใหม่บน YouTube ได้ทันที กลับมาวางลิงก์คลิปที่นี่เพื่อเล่นหรือเพิ่มเข้าคิว</p>'
+ $('results').innerHTML=note+remote+heading('ในคลังนี้ · '+matches.length)+grid(matches)
+}
+async function searchOnline(more=false){
+ const s=term.trim()
+ if(!more){resetSearch();searchData.query=s}
+ let data=searchData
+ if(data.pending||!s||s!==data.query)return
+ data.pending=true;data.error='';results()
+ try{
+   let r=await account.search(s,data.next)
+   if(searchData!==data)return
+   data.items=[...new Set([...data.items,...r.ids])];data.next=r.next
+ }catch(e){data.error=e.message==='403'?'ค้นหาไม่ได้ โปรดตรวจสิทธิ์หรือโควตา YouTube API':'โหลดผลค้นหาไม่ได้ ลองอีกครั้งหรือเปิดใน YouTube'}
+ finally{data.pending=false;if(page===4&&!active&&$('results'))results()}
+}
+function submitSearch(e){
+ e.preventDefault();let s=term.trim(),i=parse(s)
+ if(i){if(!q.includes(i))q.push(i);save();term='';go(2);metadata(i)}
+ else if(/https?:|youtu\.be|youtube\.com/i.test(s))say('กรุณาวางลิงก์วิดีโอรายคลิป')
+ else if(s&&account.connected())searchOnline()
+ else if(s)location.href=youtubeURL(s)
+}
+async function expandVideo(){
+ const frame=$('video')
+ try{
+  const request=frame.requestFullscreen||frame.webkitRequestFullscreen
+  if(!request)throw Error()
+  await request.call(frame)
+ }catch{say('เบราว์เซอร์ไม่อนุญาตให้เต็มจอ ลองปุ่มเต็มจอในวิดีโอ')}
+}
 async function metadata(i){if(catalog[i]||meta[i])return;try{let r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url(i)));if(!r.ok)return;let a=await r.json();meta[i]=[i,a.title,a.author_name,0];save();if(!active&&page===2)render()}catch{}}
 function remember(){try{if(player?.getPlayerState()===1||player?.getPlayerState()===2){let t=player.getCurrentTime(),d=player.getDuration();if(d>0&&t>2){pos[active]=[t,d];save()}}}catch{}}
-function stop(){remember();clearInterval(tick);generation++;try{player?.destroy()}catch{}player=null;active=''}
-function play(i){stop();let gen=generation;active=i;nav();scrollTo(0,0);app.innerHTML=heading('กำลังรับชม','<button onclick="go(page)">×　หยุดและกลับ</button>')+`<div id="player"><div><div class="frame"><iframe id="video" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="YouTube" src="https://www.youtube.com/embed/${i}?enablejsapi=1&autoplay=1&playsinline=1&origin=${encodeURIComponent(location.origin)}&start=${Math.floor(pos[i]?.[0]||0)}"></iframe></div>${heading(esc(info(i)[1]))}<div class="flex wrap"><button id="switch" onclick="toggle(active)"></button><a href="${url(i)}">เปิดใน YouTube ↗</a><button onclick="next()">ถัดไป ▷</button></div><p id="error"></p></div><aside><div class="line"><h2>คิว</h2><button id="auto" onclick="auto=!auto;save();autoLabel()"></button></div><div id="side"></div></aside></div>`;refresh();autoLabel()
+function stop(){document.body?.classList.remove('cinema');remember();clearInterval(tick);generation++;try{player?.destroy()}catch{}player=null;active=''}
+function play(i){stop();let gen=generation;active=i;document.body?.classList.add('cinema');nav();scrollTo(0,0);app.innerHTML=`<div id="player"><div><div class="cinemaBar"><button onclick="go(page)">‹ กลับ</button><strong>${esc(info(i)[1])}</strong><button onclick="go(4)">ค้นหา</button><button class="primary" onclick="expandVideo()">⛶ เต็มจอ</button></div><div class="frame"><iframe id="video" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="YouTube" src="https://www.youtube.com/embed/${i}?enablejsapi=1&fs=1&autoplay=1&playsinline=1&origin=${encodeURIComponent(location.origin)}&start=${Math.floor(pos[i]?.[0]||0)}"></iframe></div>${heading(esc(info(i)[1]))}<div class="flex wrap"><button id="switch" onclick="toggle(active)"></button><a href="${url(i)}">เปิดใน YouTube ↗</a><button onclick="next()">ถัดไป ▷</button></div><p id="error"></p></div><aside><div class="line"><h2>คิว</h2><button id="auto" onclick="auto=!auto;save();autoLabel()"></button></div><div id="side"></div></aside></div>`;refresh();autoLabel()
 function bind(){if(gen!==generation)return;player=new YT.Player('video',{events:{onStateChange:e=>{if(gen!==generation)return;if(e.data===2)remember();if(e.data===1){hist=[i,...hist.filter(x=>x!==i)].slice(0,100);save();clearInterval(tick);tick=setInterval(remember,4000)}if(e.data===0){clearInterval(tick);delete pos[i];save();if(auto)next()}},onError:()=>{if(gen===generation)$('error').textContent='เล่นในเว็บไม่ได้ ลองเปิดใน YouTube โดยตรง'}}})}
 if(window.YT?.Player)bind();else window.onYouTubeIframeAPIReady=bind}
 function autoLabel(){$('auto').textContent='เล่นต่อเนื่อง · '+(auto?'เปิด':'ปิด')}

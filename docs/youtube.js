@@ -7,10 +7,10 @@ const account = (() => {
   const clientID=()=>configuredID||read('avesGooglePublicId','')
   function paint(){
     $('accountBtn').textContent=access?'✓ YouTube ของฉัน':'เข้าสู่ระบบ YouTube'
-    if(!active && (page===5||page===0))render()
+    if(!active && (page===5||page===0||page===4))render()
   }
   function clear(msg=''){
-    version++;clearTimeout(expiry);access='';connecting=false;loading=false;busy=false
+    resetSearch();version++;clearTimeout(expiry);access='';connecting=false;loading=false;busy=false
     collections=[];likes=[];subscriptions=[];videoMap={};records=[];next='';channel='';view='playlists';selected=null;message=msg;paint()
   }
   function init(){
@@ -109,5 +109,22 @@ const account = (() => {
     else if(view==='channels')body=subscriptions.filter(x=>/^[\w-]+$/.test(x.snippet?.resourceId?.channelId||'')).map(x=>`<a class="ytrow" href="https://www.youtube.com/channel/${x.snippet.resourceId.channelId}" target="_blank" rel="noopener">${esc(x.snippet.title)} ↗</a>`).join('')
     return top+tabs+(body||'<p>ไม่มีรายการที่แสดงได้</p>')+(selected===null?'<p><small>แสดงสูงสุด 50 รายการต่อหมวด</small></p>':'')
   }
-  return {setID,login,logout,load,open,tab,home,libraryView,sdk,info:i=>videoMap[i]}
+  async function search(query,token){
+    if(!access)throw Error('401')
+    const auth=access
+    let data
+    try{data=await get('search',{part:'snippet',type:'video',videoEmbeddable:'true',videoSyndicated:'true',q:query,maxResults:16,relevanceLanguage:'th',regionCode:'TH',...(token?{pageToken:token}:{})})}
+    catch(err){if(err.message==='401'&&access===auth)problem(err);throw err}
+    if(access!==auth)throw Error('401')
+    let out=[]
+    const decode=s=>String(s||'').replace(/&(amp|quot|#39|lt|gt);/g,(_,k)=>({amp:'&',quot:'"', '#39':"'",lt:'<',gt:'>'})[k])
+    for(const row of data.items||[]){
+      const id=row.id?.videoId,s=row.snippet
+      if(!valid(id)||!s)continue
+      videoMap[id]=[id,decode(s.title),decode(s.channelTitle),0]
+      out.push(id)
+    }
+    return {ids:out,next:data.nextPageToken||''}
+  }
+  return {search,connected:()=>Boolean(access),setID,login,logout,load,open,tab,home,libraryView,sdk,info:i=>videoMap[i]}
 })()
